@@ -1,0 +1,14 @@
+# Runtime image from a prebuilt static binary (built natively with
+# ~/.local/go/bin/go, CGO_ENABLED=0) — avoids pulling golang:1.24-alpine
+# and a Go build cache onto /data (disk ~99% full).
+# Build: CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o opencode-railway .
+#        docker build -f Dockerfile.prebuilt -t orw-new:latest .
+#        docker compose -f docker-compose.warp.yml up -d   (uses existing image, no --build)
+FROM alpine:3
+RUN apk --no-cache add ca-certificates tzdata tor
+WORKDIR /app
+COPY opencode-railway /app/opencode-railway
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+EXPOSE 8080
+ENTRYPOINT ["/app/entrypoint.sh"]
