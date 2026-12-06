@@ -23,7 +23,7 @@ import (
 // upstream báo 400 "vượt context": model đó không nhận request cỡ đó nữa, request hiện tại tự chuyển sang model khác.
 
 var profileDefaults = map[string][]string{
-	"fast": {"nemotron-3.5-lightning-free", "glm-5.3-flash-free", "beam-free"},
+	"fast": {"nemotron-3.5-lightning-free"},
 	"best": {"deepseek-v4.1-flash-free", "glm-5.3-flash-free", "mimo-v2.6-flash-free"},
 	"long": nil, // nil = mọi model, chỉ lọc theo context
 }
@@ -128,9 +128,13 @@ func poolAllExcluded(excl map[string]bool) bool {
 	return true
 }
 
-// useProfileFilter: model có thuộc profile không (profile rỗng = cho phép tất cả).
 func useProfileFilter(allowed map[string]bool, m string) bool {
-	return len(allowed) > 0 && !allowed[m]
+	if len(allowed) == 0 {
+		return false
+	}
+	// So khớp bỏ hậu tố "-free": danh sách profile có thể ghi tên ngắn
+	// ("glm-5.3-flash") trong khi pool mang id upstream ("glm-5.3-flash-free").
+	return !allowed[m] && !allowed[strings.TrimSuffix(m, "-free")]
 }
 
 // routeExclusions: các model trong pool KHÔNG được dùng cho request (ngoài profile, hoặc context quá lớn với model đó).
@@ -142,7 +146,15 @@ func routeExclusions(profile string, tokens int, base map[string]bool) map[strin
 	allowed := map[string]bool{}
 	if list := profileModels(profile); len(list) > 0 {
 		for _, m := range list {
+			m = strings.ToLower(strings.TrimSpace(m))
 			allowed[m] = true
+			// Ghi cả 2 dạng id: danh sách có thể ghi tên ngắn ("beam") hoặc tên
+			// hãng ("glm-5.3-flash"), pool mang id upstream ("beam-free").
+			if strings.HasSuffix(m, "-free") {
+				allowed[strings.TrimSuffix(m, "-free")] = true
+			} else if m != "big-pickle" {
+				allowed[m+"-free"] = true
+			}
 		}
 	}
 	build := func(useProfile bool) map[string]bool {

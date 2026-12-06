@@ -31,20 +31,16 @@ const (
 var (
 	poolMu             sync.RWMutex
 	defaultSolidModels = []string{
-		"glm-5.3-flash-free",
 		"deepseek-v4.1-flash-free",
 		"nemotron-3.5-lightning-free",
 		"big-pickle",
 		"mimo-v2.6-flash-free",
-		"beam-free",
 	}
 	freeModelPool = []string{
-		"glm-5.3-flash-free",
 		"deepseek-v4.1-flash-free",
 		"nemotron-3.5-lightning-free",
 		"big-pickle",
 		"mimo-v2.6-flash-free",
-		"beam-free",
 	}
 )
 
@@ -201,11 +197,11 @@ func syncCatalog() {
 	setVisionFromCatalog(hasImage, ctxLimit)
 	poolMu.Lock()
 	defer poolMu.Unlock()
-	live := reconcilePool(freeModelPool, active, cfg.AutoModels)
-	if len(live) > 0 {
-		freeModelPool = live
-		log.Printf("[CatalogSync] Tự động đồng bộ pool theo upstream: %v", live)
-	}
+	// Ghi cả khi live RỖNG: upstream gỡ hết model free thì pool phải rỗng theo (fail
+	// nhanh), không giữ pool cũ để routing vào model đã chết. Catalog không đọc được
+	// thì các nhánh return sớm phía trên đã giữ pool nguyên trạng.
+	freeModelPool = reconcilePool(freeModelPool, active, cfg.AutoModels)
+	log.Printf("[CatalogSync] Tự động đồng bộ pool theo upstream: %v", freeModelPool)
 }
 
 var (
@@ -240,9 +236,12 @@ func resolveModelName(name string) (resolved string, isPool bool) {
 	case "nemotron", "nemotron-3.5-lightning":
 		return "nemotron-3.5-lightning-free", false
 	case "glm", "glm-5.3", "glm-5.3-flash":
-		// Upstream không còn model "glm" (trả "Model is unavailable"); chỉ có glm-5.3-flash-free.
-		return "glm-5.3-flash-free", false
-	case "beam":
+		// Không còn "glm-5.3-flash-free" trong catalog (đo 06/12/2026). Trỏ về bản
+		// trả phí cùng tên upstream còn phục vụ — không đổi sang model khác hãng.
+		return "glm-5.3-flash", false
+	case "beam", "beam-free":
+		// beam-free đã bị upstream gỡ. Giữ tên, upstream báo "Model is unavailable"
+		// thì router tự failover (auto) hoặc trả lỗi rõ ràng (model cố định).
 		return "beam-free", false
 	case "cat-jam":
 		return "cat-jam-free", false

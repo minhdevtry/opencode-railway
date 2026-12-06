@@ -162,8 +162,9 @@ func TestTargetModelNameResolution(t *testing.T) {
 	}
 
 	cfg.DefaultModel = "glm"
-	if got := targetModelName(); got != "glm-5.3-flash-free" {
-		t.Fatalf("expected glm-5.3-flash-free, got %s", got)
+	// glm-5.3-flash-free đã bị upstream gỡ (06/12/2026) — alias trỏ bản trả phí.
+	if got := targetModelName(); got != "glm-5.3-flash" {
+		t.Fatalf("expected glm-5.3-flash, got %s", got)
 	}
 }
 

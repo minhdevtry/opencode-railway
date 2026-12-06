@@ -67,13 +67,16 @@ kém nhiều thì tạm loại. Phù hợp xử lý hàng loạt văn bản ng�
 | Tên model | Gồm | Khi nào dùng |
 |---|---|---|
 | `auto` | mọi model trong pool | mặc định, tải cao nhất |
-| `auto-fast` | nemotron-lightning, glm, beam | cần nhanh nhất (tắt suy nghĩ, ~1–3 s/request ngắn) |
+| `auto-fast` | nemotron-lightning (glm/beam đã bị upstream gỡ khỏi bản free, đo 06/12/2026) | cần nhanh nhất (tắt suy nghĩ, ~1–3 s/request ngắn) |
 | `auto-best` | deepseek, glm, mimo | cần câu trả lời kỹ hơn |
 | `auto-long` | mọi model đọc được văn bản dài | văn bản hàng trăm nghìn token |
 
 Với `auto`, gateway tự: tắt chế độ suy nghĩ ở model hỗ trợ (nhanh hơn 5–10 lần), đặt `tool_choice: none`, và **tự học
 giới hạn context** của từng model (model nào từng báo "vượt context" ở cỡ N token thì không nhận request cỡ đó nữa,
 request hiện tại tự chuyển sang model khác). Đổi danh sách bằng env `AUTO_FAST_MODELS`, `AUTO_BEST_MODELS`, `AUTO_LONG_MODELS`.
+
+Pool `auto` **tự cập nhật theo catalog upstream mỗi 10 phút**: model free mới xuất hiện thì tự thêm vào pool,
+model bị gỡ thì tự loại (đặt `AUTO_MODELS` = danh sách cố định thì pool đóng, chỉ giữ đúng các model đó).
 
 ### 2.2. Chế độ cố định model: nhất quán, bật suy nghĩ, output dài
 

@@ -109,8 +109,9 @@ services:
       # Proxy dân cư + link đổi IP: BÍ MẬT, đọc từ file .env cạnh compose (xem .env.example). Không commit key vào repo.
       RESIDENTIAL_PROXIES: "${RESIDENTIAL_PROXIES:-}"
       RESIDENTIAL_REFRESH_URLS: "${RESIDENTIAL_REFRESH_URLS:-}"
-      # Loại beam khỏi auto pool để dành 100% quota cho gọi thẳng beam
-      AUTO_MODELS: "${AUTO_MODELS:-nemotron-3.5-lightning,glm-5.3-flash,deepseek-v4.1-flash,mimo-v2.6-flash}"
+      # Pool MỞ (mặc định): syncCatalog tự thêm model free mới của upstream, tự loại model đã bị gỡ.
+      # Đặt danh sách (vd "nemotron-3.5-lightning,deepseek-v4.1-flash") = pool ĐÓNG, không tự thêm.
+      AUTO_MODELS: "${AUTO_MODELS:-}"
       MAX_ATTEMPTS: "8"
       DEFAULT_MODEL: "beam"
       # Gọi đích danh model thì giữ nguyên model đó (client muốn cho đổi: header X-Model-Fallback: allow)
