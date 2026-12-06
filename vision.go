@@ -183,6 +183,14 @@ func isModelUnavailable(body []byte) bool {
 	return bytes.Contains(body, []byte("Model is unavailable"))
 }
 
+// isAuthRequired: upstream đòi key trả phí cho model này ("Missing API key",
+// AuthError). Đo 06/12/2026: bản trả phí (glm-5.3-flash không hậu tố -free)
+// từ chối Bearer public; chỉ model free trong catalog nhận. Đây là lỗi model,
+// không phải lỗi đường mạng — đổi egress vô ích, phải đổi model hoặc báo rõ.
+func isAuthRequired(body []byte) bool {
+	return bytes.Contains(body, []byte("Missing API key")) || bytes.Contains(body, []byte("AuthError"))
+}
+
 // ======================== CONTEXT: REQUEST CÓ ẢNH KHÔNG ========================
 
 type visionKey struct{}

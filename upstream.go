@@ -934,6 +934,28 @@ func forward(ctx context.Context, model string, isPool bool, url, accept, key st
 				}
 				return nil, last
 			}
+			if isAuthRequired(snippet) {
+				// Model trả phí: upstream đòi key thật, gateway chỉ có "public".
+				// Loại model khỏi pool (auto đổi model khác); model cố định báo
+				// lỗi rõ ràng thay vì thử lại vô ích trên mọi đường.
+				resp.Body.Close()
+				cancel()
+				relE()
+				log.Printf("[Router] model=%s đòi key trả phí (Missing API key), loại khỏi pool", m)
+				prunePool(m)
+				last = &gwError{status: http.StatusBadRequest, typ: "invalid_request_error",
+					msg: "Model " + m + " là bản trả phí, upstream yêu cầu API key thật; gateway chỉ phục vụ model free"}
+				if canSwitch {
+					next := nextModelInPool(currentModel, needsVision(ctx))
+					if next != currentModel {
+						currentModel = next
+						modelFailures = 0
+						avoidDaemons = nil
+						continue
+					}
+				}
+				return nil, last
+			}
 			if isModelDeprecated(resp.StatusCode, snippet) {
 				resp.Body.Close()
 				cancel()
