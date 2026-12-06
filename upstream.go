@@ -776,6 +776,34 @@ func forward(ctx context.Context, model string, isPool bool, url, accept, key st
 			last = &gwError{status: http.StatusBadGateway, typ: "upstream_error", msg: fmt.Sprintf("Upstream HTTP %d", resp.StatusCode)}
 			continue
 
+		case resp.StatusCode == http.StatusUnauthorized:
+			snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			resp.Body.Close()
+			cancel()
+			relE()
+			if isAuthRequired(snippet) {
+				// Model trả phí: upstream đòi key thật (đo 06/12: glm-5.3-flash
+				// bản paid trả 401 "Missing API key" với Bearer public). Lỗi của
+				// MODEL, đổi egress vô ích — loại khỏi pool, auto đổi model free.
+				log.Printf("[Router] model=%s đòi key trả phí (401 Missing API key), loại khỏi pool", m)
+				prunePool(m)
+				last = &gwError{status: http.StatusBadRequest, typ: "invalid_request_error",
+					msg: "Model " + m + " là bản trả phí, upstream yêu cầu API key thật; gateway chỉ phục vụ model free"}
+				if canSwitch {
+					next := nextModelInPool(currentModel, needsVision(ctx))
+					if next != currentModel {
+						currentModel = next
+						modelFailures = 0
+						avoidDaemons = nil
+						continue
+					}
+				}
+				return nil, last
+			}
+			last = &gwError{status: http.StatusUnauthorized, typ: "authentication_error",
+				msg: "Upstream HTTP 401: " + strings.TrimSpace(string(snippet))}
+			return nil, last
+
 		case resp.StatusCode == http.StatusNotFound:
 			// "Endpoint is unavailable" là sự cố nhà cung cấp, KHÔNG phải hạn mức và cũng không phải
 			// lỗi của client (xem research/limit-shape/probe/main.go). Trước đây lỗi này đi thẳng ra
